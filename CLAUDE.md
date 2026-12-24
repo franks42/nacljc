@@ -7,13 +7,16 @@ libsodium binding: the C boundary), `nacljc.process` (opt-in process
 hardening, libc), `nacljc.tty` (terminal password input into guarded
 memory, libc).
 
-## Current state (2026-09-28)
+## Current state (2026-12-23)
 
-**Released: 0.6.0 (2026-09-28). main is 0.7.0-SNAPSHOT** (CHANGELOG has an
-empty `## 0.7.0 (unreleased)`). CI green (lint, macOS, Linux). signet
+**Released: 0.7.0 (2026-12-23). main is 0.8.0-SNAPSHOT** (CHANGELOG has an
+empty `## 0.8.0 (unreleased)`). CI green (lint, macOS, Linux). signet
 0.10.0 depends on nacljc 0.6.0.
 
 Releases (details in CHANGELOG.md):
+- **0.7.0:** `call-with-secret-pointer`: lends a secret's memory,
+  read-only, to another C library's function for one callback. First user:
+  hybrid-flightdeck-noise (FlightDeck reading X-Wing shared secrets).
 - **0.6.0:** `nacljc.tty`: `read-password` (/dev/tty, ECHO and ISIG off,
   canonical mode, `read(2)` into sodium_malloc memory, newline and ^C
   found with `memchr`; `{:confirm …}`), `read-password-fd`. `bb test:tty`
