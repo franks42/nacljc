@@ -2,6 +2,14 @@
 
 ## 0.7.0 (unreleased)
 
+### Added
+
+- **`call-with-secret-pointer`: lend a secret to another C library.**
+  `(call-with-secret-pointer s f)` calls `f` with a read-only
+  `babashka.ffi` pointer to the secret's own guarded memory, inside its
+  access window, so a function from a library other than libsodium can
+  read a key without `secret-export`. The pointer must not outlive `f`.
+
 ## 0.6.0 (2026-09-28)
 
 ### Added

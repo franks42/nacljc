@@ -1072,6 +1072,24 @@
   (when-not (secret? s) (throw-bad-input "secret-length argument" "a secret" s))
   (.-n s))
 
+(defn call-with-secret-pointer
+  "Call (f p), where p is a babashka.ffi pointer to secret s's own guarded
+   memory, and return what f returns. For handing a secret to another C
+   library's function without exporting it: the bytes never touch the
+   Clojure heap. p is bounded to (secret-length s) bytes and is read-only.
+   It is valid only until f returns: using it later, or writing through
+   it, is a memory fault that can stop the process, so f must not return,
+   store or pass on p. Nest calls to lend several secrets. Afterwards 16
+   KiB of stack is wiped; whatever the C function writes elsewhere is the
+   caller's to protect.
+   Impure: reads s, and does whatever f does.
+   Throws ex-info {:type ::bad-input} unless s is a secret,
+   {:type ::destroyed-secret} for a destroyed one, and what f throws."
+  [s f]
+  (when-not (secret? s) (throw-bad-input "call-with-secret-pointer argument" "a secret" s))
+  (with-open-secrets [s]
+    (f (.-ptr s))))
+
 (defn secret-destroyed?
   "Has secret-destroy! been called on s? Impure: reads its state.
    Throws ex-info {:type ::bad-input} unless s is a secret."

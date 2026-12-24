@@ -106,6 +106,7 @@ instead of the Clojure heap:
 | `(secret-random n)` | a new secret of n random bytes (1..65536), drawn straight into guarded memory |
 | `(secret-import! bs)` | a new secret holding a copy of `bs`, **then wipes `bs`** |
 | `(secret-export s {:i-understand :exposes-secret})` | the bytes as a new array; throws `::export-not-acknowledged` without that exact map |
+| `(call-with-secret-pointer s f)` | 0.7.0: calls `f` with a read-only pointer to the secret's own memory, to pass it to another C library's function without exporting it. **The pointer is valid only until `f` returns** |
 | `(secret-destroy! s)` | zeroes and frees it (`sodium_free`); later use throws `::destroyed-secret`; again is a no-op |
 | `(with-secret [s (secret-random 32)] …)` | destroys `s` on exit, also when the body throws |
 | `(secret? x)`, `(secret-length s)`, `(secret-destroyed? s)` | |
@@ -169,6 +170,8 @@ pointer and length, so everything is settled on the Clojure side first.
   released, on success and on error. The tests audit every allocation,
   wipe and close, and check that the wipe really zeroes memory.
 - **Nothing escapes and nothing is shared.** No pointer outlives its call.
+  The one function that hands out a pointer, `call-with-secret-pointer`
+  (0.7.0), lends it read-only for the duration of a callback.
   Results are fresh arrays, and inputs are never written to.
 - **Ed25519 signing takes the seed.** A 64-byte secret key whose
   public-key half does not match its seed makes Ed25519 leak the private

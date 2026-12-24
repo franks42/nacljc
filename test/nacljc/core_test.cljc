@@ -92,7 +92,9 @@
      ;; 0.4.0
      argon2id argon2id-limits
      ;; 0.5.0
-     wrap-secret unwrap-secret})
+     wrap-secret unwrap-secret
+     ;; 0.7.0
+     call-with-secret-pointer})
 
 (deftest public-api-is-exactly-the-documented-one
   (is (= api (set (keys (ns-publics 'nacljc.core))))
@@ -646,6 +648,37 @@
       (is (zero? (stackzeroes #(na/ed25519-sign (b 32 7) (utf8 "m")))))
       (is (zero? (stackzeroes #(na/hkdf-sha-256 (b 32) nil nil 32)))))
     (run! na/secret-destroy! [seed k])))
+
+;; ---- 0.7.0: lending a secret's memory to another library's C function ----
+
+(deftest call-with-secret-pointer-lends-the-memory-read-only
+  (let [s (na/secret-import! (b 32 7))]
+    (testing "f gets a pointer to the secret's own bytes, inside its window"
+      (is (= [(vec (repeat 32 7)) 1]
+             (na/call-with-secret-pointer
+              s (fn [p] [(vec (byte-seq (ffi/read-array p :char 32))) (#'na/secret-uses s)])))))
+    (testing "the pointer is bounded to the secret's size"
+      (is (not= :no-throw (error-type #(na/call-with-secret-pointer
+                                        s (fn [p] (ffi/read-array p :char 33)))))))
+    (testing "one read-only window, closed again, then a stack wipe"
+      (let [[_ events] (audited #(na/call-with-secret-pointer s (constantly nil)))]
+        (is (= [:readonly :noaccess] (keep #(when (= :protect (first %)) (last %)) events)))
+        (is (= [:stackzero 16384] (last events)))))
+    (testing "the window closes when f throws, and f's exception is kept"
+      (is (= ::boom (error-type #(na/call-with-secret-pointer
+                                  s (fn [_] (throw (ex-info "boom" {:type ::boom})))))))
+      (is (zero? (#'na/secret-uses s))))
+    (testing "the secret cannot be destroyed while it is lent"
+      (is (= :nacljc.core/secret-in-use
+             (error-type #(na/call-with-secret-pointer s (fn [_] (na/secret-destroy! s)))))))
+    (na/secret-destroy! s)
+    (testing "a destroyed secret, or anything else, is refused before f runs"
+      (let [ran (atom false)
+            f   (fn [_] (reset! ran true))]
+        (is (= :nacljc.core/destroyed-secret (error-type #(na/call-with-secret-pointer s f))))
+        (doseq [x [nil (b 32) "secret"]]
+          (is (= :nacljc.core/bad-input (error-type #(na/call-with-secret-pointer x f)))))
+        (is (false? @ran))))))
 
 ;; ---- 0.3.2: X-Wing wipes 64 KiB; cleanup never hides the real error ----
 
